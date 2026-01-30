@@ -1,21 +1,19 @@
 package com.example.myapplication.ui
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import com.example.presentation.ui.MainPageScreen
+import androidx.appcompat.app.AppCompatActivity
+import com.example.presentation.R
+import com.example.presentation.ui.MainPageFragment
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            MaterialTheme {
-                Surface {
-                    MainPageScreen()
-                }
-            }
+        setContentView(R.layout.activity_main)
+
+        if (savedInstanceState == null) {
+            supportFragmentManager.beginTransaction()
+                .replace(R.id.fragmentContainer, MainPageFragment())
+                .commit()
         }
     }
 }
