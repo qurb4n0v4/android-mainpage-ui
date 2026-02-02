@@ -1,11 +1,12 @@
 package com.example.domain.usecase
 
-import com.example.data.model.PageData
-import com.example.data.repository.DataSource
+import com.example.domain.model.PageData
+import com.example.domain.repository.PageRepository
 
-class GetPageUseCase {
-
-    operator fun invoke(): List<PageData> {
-        return DataSource.getPages()
+class GetPageUseCase(
+    private val repository: PageRepository
+) {
+    suspend operator fun invoke(): List<PageData> {
+        return repository.getPages()
     }
 }

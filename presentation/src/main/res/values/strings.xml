@@ -1,3 +1,7 @@
 <resources>
-    <string name="app_name">presentation</string>
+    <string name="search_placeholder">Search</string>
+    <string name="fab_description">Stats</string>
+    <string name="subtitle_template">Subtitle for %1$s</string>
+    <string name="statistics_title">Statistics</string>
+    <string name="item_count">Item count: %1$d</string>
 </resources>

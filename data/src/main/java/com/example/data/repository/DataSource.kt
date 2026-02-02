@@ -1,7 +1,7 @@
 package com.example.data.repository
 
 import com.example.data.R
-import com.example.data.model.PageData
+import com.example.domain.model.PageData
 
 object DataSource {
     fun getPages(): List<PageData> {

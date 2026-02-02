@@ -1,0 +1,9 @@
+<resources>
+    <dimen name="padding_small">8dp</dimen>
+    <dimen name="padding_medium">16dp</dimen>
+    <dimen name="carousel_height">220dp</dimen>
+    <dimen name="dot_size">8dp</dimen>
+    <dimen name="dot_spacing">6dp</dimen>
+    <dimen name="avatar_size">40dp</dimen>
+    <dimen name="corner_radius">20dp</dimen>
+</resources>
