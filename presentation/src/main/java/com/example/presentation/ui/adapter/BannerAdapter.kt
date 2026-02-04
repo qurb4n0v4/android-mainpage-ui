@@ -23,17 +23,21 @@ class BannerAdapter : RecyclerView.Adapter<BannerAdapter.BannerViewHolder>() {
         return BannerViewHolder(view)
     }
 
-    override fun getItemCount(): Int = items.size
+    override fun getItemCount(): Int {
+        return if (items.isEmpty()) 0 else Int.MAX_VALUE
+    }
 
     override fun onBindViewHolder(holder: BannerViewHolder, position: Int) {
-        holder.bind(items[position])
+        if (items.isEmpty()) return
+        val actualPosition = position % items.size
+        holder.bind(items[actualPosition])
     }
 
     inner class BannerViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val imageView: ImageView = itemView.findViewById(R.id.bannerImageView)
+
         fun bind(imageRes: Int) {
             imageView.setImageResource(imageRes)
         }
     }
 }
-

@@ -12,38 +12,33 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import com.example.domain.usecase.GetPageUseCase
 import com.example.presentation.R
+import com.example.presentation.databinding.FragmentMainPageBinding
+import com.example.presentation.model.Stats
 import com.example.presentation.ui.adapter.BannerAdapter
 import com.example.presentation.ui.adapter.ItemAdapter
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.floatingactionbutton.FloatingActionButton
-import com.google.android.material.textfield.TextInputEditText
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 
 class MainPageFragment : Fragment() {
 
+    private var _binding: FragmentMainPageBinding? = null
+    private val binding get() = _binding!!
+
     private lateinit var viewModel: MainPageViewModel
-
-    private lateinit var viewPager: ViewPager2
-    private lateinit var indicatorLayout: LinearLayout
-    private lateinit var recyclerView: RecyclerView
-    private lateinit var searchEditText: TextInputEditText
-    private lateinit var fab: FloatingActionButton
-
     private lateinit var bannerAdapter: BannerAdapter
     private lateinit var itemAdapter: ItemAdapter
+
+    private var isInitialSetup = true
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
-        return inflater.inflate(R.layout.fragment_main_page, container, false)
+    ): View {
+        _binding = FragmentMainPageBinding.inflate(inflater, container, false)
+        return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -51,12 +46,6 @@ class MainPageFragment : Fragment() {
 
         val factory = MainPageViewModelFactory(GetPageUseCase())
         viewModel = ViewModelProvider(this, factory)[MainPageViewModel::class.java]
-
-        viewPager = view.findViewById(R.id.viewPagerBanner)
-        indicatorLayout = view.findViewById(R.id.layoutIndicator)
-        recyclerView = view.findViewById(R.id.recyclerItems)
-        searchEditText = view.findViewById(R.id.etSearch)
-        fab = view.findViewById(R.id.fabStats)
 
         setupAdapters()
         observeViewModel()
@@ -66,58 +55,79 @@ class MainPageFragment : Fragment() {
 
     private fun setupAdapters() {
         bannerAdapter = BannerAdapter()
-        viewPager.adapter = bannerAdapter
+        binding.viewPagerBanner.adapter = bannerAdapter
 
-        viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+        binding.viewPagerBanner.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 super.onPageSelected(position)
-                viewModel.handleEvent(MainPageUiEvent.PageChangedEvent(position))
+                val actualSize = viewModel.state.value?.pages?.size ?: 0
+                if (actualSize > 0) {
+                    val actualPosition = position % actualSize
+                    viewModel.updatePageIndex(actualPosition)
+                }
             }
         })
 
         itemAdapter = ItemAdapter()
-        recyclerView.layoutManager = LinearLayoutManager(requireContext())
-        recyclerView.adapter = itemAdapter
+        binding.recyclerItems.layoutManager = LinearLayoutManager(requireContext())
+        binding.recyclerItems.adapter = itemAdapter
     }
 
     private fun observeViewModel() {
-        lifecycleScope.launch {
-            viewModel.state.collectLatest { state ->
-                bannerAdapter.submitList(state.pages.map { it.carouselImage })
-                if (viewPager.currentItem != state.pageIndex) {
-                    viewPager.setCurrentItem(state.pageIndex, true)
+        viewModel.state.observe(viewLifecycleOwner) { state ->
+            bannerAdapter.submitList(state.pages.map { it.carouselImage })
+
+            if (isInitialSetup && state.pages.isNotEmpty()) {
+                isInitialSetup = false
+                binding.viewPagerBanner.post {
+                    val startPosition = Int.MAX_VALUE / 2
+                    val alignedPosition = startPosition - (startPosition % state.pages.size)
+                    binding.viewPagerBanner.setCurrentItem(alignedPosition, false)
                 }
+            }
 
-                setupIndicator(state.pages.size, state.pageIndex)
+            setupIndicator(state.pages.size, state.pageIndex)
 
-                val currentPage = state.pages.getOrNull(state.pageIndex)
-                val avatar = currentPage?.avatar
-                itemAdapter.submitList(state.filteredItems, avatar)
+            val avatar = state.pages.getOrNull(state.pageIndex)?.avatar
+            itemAdapter.submitList(state.filteredItems, avatar)
+        }
+
+        viewModel.event.observe(viewLifecycleOwner) { event ->
+            if (event is MainPageUiEffect.ShowBottomSheetEffect) {
+                viewModel.stats.value?.let { stats ->
+                    showBottomSheet(stats)
+                }
             }
         }
     }
 
     private fun setupIndicator(count: Int, selectedIndex: Int) {
-        indicatorLayout.removeAllViews()
-        for (i in 0 until count) {
+        binding.layoutIndicator.removeAllViews()
+
+        val dotSize = resources.getDimensionPixelSize(R.dimen.spacing_m)
+        val dotMargin = resources.getDimensionPixelSize(R.dimen.spacing_s)
+
+        repeat(count) { i ->
             val dot = ImageView(requireContext()).apply {
-                val size = 20
-                layoutParams = LinearLayout.LayoutParams(size, size).apply {
-                    setMargins(6, 0, 6, 0)
+                layoutParams = LinearLayout.LayoutParams(dotSize, dotSize).apply {
+                    setMargins(dotMargin, 0, dotMargin, 0)
                 }
                 setImageDrawable(
                     ContextCompat.getDrawable(
                         requireContext(),
-                        if (i == selectedIndex) R.drawable.indicator_selected else R.drawable.indicator_unselected
+                        if (i == selectedIndex)
+                            R.drawable.indicator_selected
+                        else
+                            R.drawable.indicator_unselected
                     )
                 )
             }
-            indicatorLayout.addView(dot)
+            binding.layoutIndicator.addView(dot)
         }
     }
 
     private fun setupSearch() {
-        searchEditText.addTextChangedListener(object : TextWatcher {
+        binding.etSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 viewModel.handleEvent(MainPageUiEvent.SearchChangedEvent(s.toString()))
@@ -127,46 +137,33 @@ class MainPageFragment : Fragment() {
     }
 
     private fun setupFab() {
-        fab.setOnClickListener {
-            val state = viewModel.state.value
-            val currentItems = state.pages.getOrNull(state.pageIndex)?.items.orEmpty()
-            showBottomSheet(currentItems)
+        binding.fabStats.setOnClickListener {
+            viewModel.handleEvent(MainPageUiEvent.FabClickedEvent)
         }
     }
 
-    private fun showBottomSheet(items: List<String>) {
+    private fun showBottomSheet(stats: Stats) {
         val dialog = BottomSheetDialog(requireContext())
         val view = layoutInflater.inflate(R.layout.bottomsheet_stats, null)
-        val textContainer = view.findViewById<LinearLayout>(R.id.layoutStats)
-        textContainer.removeAllViews()
+        val container = view.findViewById<LinearLayout>(R.id.layoutStats)
 
-        val stats = calculateStats(items)
-
-        val title = TextView(requireContext()).apply { text = "Statistics"; textSize = 18f }
-        textContainer.addView(title)
-
-        val countView = TextView(requireContext()).apply { text = "Item count: ${stats.itemCount}" }
-        textContainer.addView(countView)
-
+        container.removeAllViews()
+        container.addView(TextView(requireContext()).apply {
+            text = getString(R.string.statistics_title)
+        })
+        container.addView(TextView(requireContext()).apply {
+            text = getString(R.string.stats_item_count, stats.itemCount)
+        })
         stats.topChars.forEach { (char, count) ->
-            val tv = TextView(requireContext()).apply { text = "$char = $count" }
-            textContainer.addView(tv)
+            container.addView(TextView(requireContext()).apply { text = "$char = $count" })
         }
 
         dialog.setContentView(view)
         dialog.show()
     }
 
-    private fun calculateStats(items: List<String>): Stats {
-        val map = mutableMapOf<Char, Int>()
-        items.forEach { text ->
-            text.forEach { char ->
-                map[char] = (map[char] ?: 0) + 1
-            }
-        }
-        val top3 = map.toList()
-            .sortedByDescending { it.second }
-            .take(3)
-        return Stats(items.size, top3)
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
     }
 }

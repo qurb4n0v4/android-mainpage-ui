@@ -13,6 +13,7 @@ android {
 
     buildFeatures {
         compose = true
+        viewBinding = true
     }
 
     composeOptions {
@@ -48,4 +49,7 @@ dependencies {
 
     implementation(project(":data"))
     implementation(project(":domain"))
+
+    implementation("androidx.navigation:navigation-fragment-ktx:2.7.3")
+    implementation("androidx.navigation:navigation-ui-ktx:2.7.3")
 }
